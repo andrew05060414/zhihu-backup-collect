@@ -218,7 +218,11 @@ export const lexer = (input: NodeListOf<Element> | Element[], type?: string): Le
                 const img = node.querySelector("img")
                 if (img?.classList.contains("ztext-gif")) {
                     const guessSrc = (src: string): string => {
-                        return src.replace(/\..{3,4}$/g, ".gif")
+                        // 去掉 ?source= 等查询参数，并把规格后缀（_b/_720w 等）统一换成原图 _r.gif
+                        const clean = src.split(/[?#]/)[0]
+                        return /_[^_/]+\.\w+$/.test(clean)
+                            ? clean.replace(/_[^_/]+\.\w+$/, "_r.gif")
+                            : clean.replace(/\.\w+$/, ".gif")
                     }
                     const srcValue = img.getAttribute("src") || img.getAttribute("data-thumbnail")
                     const src = srcValue ? guessSrc(srcValue) : ""
@@ -248,7 +252,7 @@ export const lexer = (input: NodeListOf<Element> | Element[], type?: string): Le
                     }
                 }
                 else {
-                    const src = img?.getAttribute("data-actualsrc") || img?.getAttribute("data-original") || img?.getAttribute("src") || ""
+                    const src = img?.getAttribute("data-original") ||  img?.currentSrc || img?.getAttribute("src") || ""
                     if (src) {
                         tokens.push({
                             type: TokenType.Figure,
