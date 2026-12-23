@@ -1,38 +1,30 @@
 {
   "name": "zhihu-backup-collect",
-  "version": "0.11.6",
+  "version": "0.12.0",
   "description": "将你喜欢的知乎回答/文章/想法保存为 markdown / zip / png",
   "scripts": {
     "test": "node --test tests",
-    "dev": "run-s watch",
+    "dev": "npm run watch",
     "watch": "webpack --mode development --watch",
     "build:production": "webpack --mode production",
     "build:tampermonkey": "node ./scripts/build-tampermonkey.js",
-    "build": "run-s build:production build:tampermonkey",
+    "build": "npm run build:production && npm run build:tampermonkey",
     "lint": "eslint --fix --ext .js,.ts ./src ./scripts webpack.config.js"
   },
   "devDependencies": {
-    "html-webpack-plugin": "^5.6.0",
-    "npm-run-all": "^4.1.5",
-    "ts-loader": "^9.5.1",
-    "typescript": "^5.3.3",
-    "uglifyjs-webpack-plugin": "^2.2.0",
-    "webpack": "^5.89.0",
+    "ts-loader": "^9.6.2",
+    "typescript": "^5.9.3",
+    "webpack": "^5.114.1",
     "webpack-cli": "^5.1.4"
   },
   "dependencies": {
-    "@babel/core": "^7.23.7",
-    "@babel/preset-env": "^7.23.7",
-    "@babel/preset-typescript": "^7.23.3",
     "@types/file-saver": "^2.0.7",
-    "@types/md5": "^2.3.5",
-    "@types/node": "^20.10.6",
-    "@typescript-eslint/parser": "^6.17.0",
-    "babel-loader": "^9.1.3",
-    "eslint": "^8.56.0",
+    "@types/node": "^24.19.5",
+    "@typescript-eslint/parser": "^8.76.0",
+    "eslint": "^8.57.1",
     "file-saver": "^2.0.5",
     "jszip": "^3.9.1",
-    "modern-screenshot": "^4.4.37"
+    "modern-screenshot": "^4.7.0"
   },
   "type": "module",
   "author": "qtqz",

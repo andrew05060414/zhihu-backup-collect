@@ -154,14 +154,14 @@ export const getAuthor = (dom: HTMLElement, scene: string, type: string): Author
         const authorUrl = authorName_dom?.href || authorName_dom?.getAttribute("href") || ""
         return {
             name: authorName_dom?.innerText?.trim() || authorName_dom?.textContent?.trim() ||
-                authorName_dom?.children[0]?.getAttribute("alt") || "匿名用户",
+                authorName_dom?.children[0]?.getAttribute("alt") || "知乎用户",
             url: authorUrl,
             id: authorUrl.match(/\/(?:people|org)\/([^/?#]+)/)?.[1] || "",
             badge: authorBadge_dom?.innerText?.trim() || authorBadge_dom?.textContent?.trim() || ""
         }
     }
     console.error("未找到author_dom")
-    return { name: "匿名用户", url: "", id: "", badge: "" }
+    return { name: "知乎用户", url: "", id: "", badge: "" }
 }
 
 /**

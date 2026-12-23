@@ -1,8 +1,4 @@
 import path from "path";
-import webpack from "webpack";
-import fs from "fs";
-import HtmlWebpackPlugin from "html-webpack-plugin";
-import UglifyJsPlugin from "uglifyjs-webpack-plugin";
 
 const __dirname = path.resolve();
 
@@ -24,17 +20,7 @@ const devConfig = {
         filename: "bundle.js",
         path: path.resolve(__dirname, "dist"),
     },
-    plugins: [
-        /*...fs.readdirSync("./test").map((file) => {
-            console.log(file)
-            if (file.endsWith(".html")) {
-                return new HtmlWebpackPlugin({
-                    filename: file,
-                    template: `./test/${file}`,
-                });
-            }
-        }),*/
-    ],
+    plugins: [],
     optimization: {
         minimize: false
     },

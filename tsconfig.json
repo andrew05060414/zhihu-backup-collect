@@ -6,6 +6,6 @@
         "target": "es2020",
         "allowJs": true,
         "lib": ["DOM", "ES6", "ESNext"],
-        "moduleResolution": "node"
+        "moduleResolution": "bundler"
     }
 }
