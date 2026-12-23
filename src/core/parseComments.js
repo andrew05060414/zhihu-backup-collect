@@ -194,6 +194,11 @@ buttonContainer.classList.add("comment-parser-container-wrap")
 buttonContainer.style.position = "absolute"
 buttonContainer.style.right = "20%"
 
+// 最近一次成功获取到的主人 ID。
+// Modal 内点击“查看回复/查看全部评论”时拿不到当前卡片的 DOM 上下文，
+// 且 Modal 节点可能被 React 重新渲染导致 itemId 属性丢失，此时用它兜底。
+let lastModalItemId = null
+
 const HINT = '此为评论解析器，用于暂存评论，以便后续保存\n每次点击会暂存当前页评论，支持弹出框，支持增量保存（自动去重），评论顺序取决于暂存顺序\n暂存的评论仅当前页可用，在页面刷新后会消失'
 /**
  * 1 获取评论容器
@@ -216,7 +221,12 @@ function addParseButton(ContentItem, itemId) {
     // 另一种情况，此时ContentItem为Modal-content，触发来源为点击查看按钮后延时cc = ContentItem
     let modal = document.querySelector('.Modal-content')
     if (modal) {
-        itemId = modal.getAttribute('itemId')
+        // 优先使用 Modal 上记录的 ID；没有时使用调用方传入的 ID 或最近一次记录的 ID
+        itemId = modal.getAttribute('itemId') || itemId || lastModalItemId
+        if (itemId) {
+            modal.setAttribute('itemId', itemId)
+            lastModalItemId = itemId
+        }
         cc = ContentItem.querySelector('.css-tpyajk')
         if (!cc) return;
         toolbar = cc?.querySelector('.css-1onritu')
@@ -336,6 +346,7 @@ export const mountParseComments = () => {
                 let modal = document.querySelector('.Modal-content')
                 if (modal) {
                     modal.setAttribute('itemId', itemId)
+                    lastModalItemId = itemId
                     addParseButton(modal, itemId)
                 }
                 else if (father) addParseButton(father, itemId)
@@ -355,9 +366,16 @@ export const mountParseComments = () => {
                         //非Modal内 23
                         //console.log(2233)
                         itemId = getItemId(father, target)
-                        if (modal && itemId) modal.setAttribute('itemId', itemId)
+                        if (itemId) {
+                            lastModalItemId = itemId
+                            if (modal) modal.setAttribute('itemId', itemId)
+                        }
                     }
-                    if (modal && itemId) addParseButton(modal, itemId)// 最终都是给Modal挂
+                    if (modal) {
+                        // Modal 内部点击（4）时 father 为空，itemId 由 addParseButton 从 Modal 或最近记录中恢复
+                        addParseButton(modal, itemId || modal.getAttribute('itemId') || lastModalItemId)
+                    }
+                    else if (father && itemId) addParseButton(father, itemId)
                 }, 1200);
             }
         }
@@ -368,11 +386,12 @@ export const mountParseComments = () => {
                     copy_save_fm = GM_getValue("copy_save_fm"),
                     copy_save_cm = GM_getValue("copy_save_cm"),
                     no_save_img = GM_getValue("no_save_img"),
-                    edit_Filename = GM_getValue("edit_Filename") || '未启用'
+                    edit_Filename = GM_getValue("edit_Filename") || '未启用',
+                    fm_quote_date = GM_getValue("fm_quote_date")
                 if (edit_Filename == 'title + "_" + author.name + "_" + time.modified.slice(0, 10) + remark') {
                     edit_Filename = '与默认值相同'
                 }
-                var HINT2 = `\n当前设置：\n跳过空白段落：${skip_empty_p}\n复制保存评论：${copy_save_cm}\n复制保存FM：${copy_save_fm}\nzip合并评论：${zip_merge_cm}\n复制与纯文本不存图片：${no_save_img}\n自定义文件名：${edit_Filename}`
+                var HINT2 = `\n当前设置：\n跳过空白段落：${skip_empty_p}\n复制保存评论：${copy_save_cm}\n复制保存FM：${copy_save_fm}\nzip合并评论：${zip_merge_cm}\n复制与纯文本不存图片：${no_save_img}\n自定义文件名：${edit_Filename}\nFM日期添加引号：${fm_quote_date}`
             } catch (e) {
             }
             alert(HINT + HINT2)
@@ -403,21 +422,47 @@ const getItemId = (father, etg) => {
     }
     if (!zopdata.itemId) {
         // 搜索结果页
-        father = etg.closest(".Card") || father.closest(".Card")
-        if (!father) return null
-        let zem
-        try {
-            zem = JSON.parse(father.getAttribute("data-za-extra-module") || '{}').card?.content
-        } catch {
-            zem = null
+        const card = etg.closest(".Card") || father.closest(".Card")
+        if (card) {
+            let zem
+            try {
+                zem = JSON.parse(card.getAttribute("data-za-extra-module") || '{}').card?.content
+            } catch {
+                zem = null
+            }
+            if (zem?.type && zem.token) {
+                zopdata.type = zem.type
+                if (zopdata.type == 'Post') zopdata.type = 'article'
+                zopdata.itemId = zem.token
+            }
         }
-        if (!zem?.type || !zem.token) return null
-        zopdata.type = zem.type
-        if (zopdata.type == 'Post') zopdata.type = 'article'
-        zopdata.itemId = zem.token
+    }
+    if (!zopdata.type || !zopdata.itemId) {
+        // 文章页/想法页兜底：按 URL 推导主人 ID，格式与导出评论时保持一致
+        const fromUrl = getItemIdFromUrl()
+        if (fromUrl) {
+            zopdata.type = fromUrl.type
+            zopdata.itemId = fromUrl.itemId
+        }
     }
     if (!zopdata.type || !zopdata.itemId) return null
     return String(zopdata.type).toLowerCase() + String(zopdata.itemId)
+}
+
+/**
+ * 从文章页/想法页 URL 中推导主人 ID
+ * @returns {{type: string, itemId: string}|null}
+ */
+const getItemIdFromUrl = () => {
+    try {
+        const pathname = window.location.pathname || ''
+        let match = pathname.match(/^\/p\/(\d+)/)
+        if (match) return { type: 'article', itemId: match[1] }
+        match = pathname.match(/^\/pin\/(\d+)/)
+        if (match) return { type: 'pin', itemId: match[1] }
+    } catch {
+    }
+    return null
 }
 
 function ZhihuLink2NormalLink(link) {
