@@ -125,7 +125,8 @@ export default async (dom: HTMLElement, button?: string, event?: Event): Promise
 
     // 复制与下载纯文本时不保存图片，影响所有parser()，还有评论的图片，暂存到window
     var no_save_img = false,
-        skip_empty_p = false
+        skip_empty_p = false,
+        quoteFmDate = false
     try {
         // @ts-ignore
         no_save_img = GM_getValue("no_save_img")
@@ -135,6 +136,8 @@ export default async (dom: HTMLElement, button?: string, event?: Event): Promise
         skip_empty_p = GM_getValue("skip_empty_p")
         // @ts-ignore
         window.skip_empty_p = skip_empty_p
+        // @ts-ignore
+        quoteFmDate = !!GM_getValue("fm_quote_date")
 
     } catch (e) {
         console.warn(e)
@@ -145,7 +148,41 @@ export default async (dom: HTMLElement, button?: string, event?: Event): Promise
      * 标题，链接，作者名，赞数，评论数，创建时间，修改时间
      * (author.badge ? ('\nauthor_badge: ' + author.badge) : '')
      */
-    const yamlScalar = (value: unknown): string => JSON.stringify(String(value ?? ""))
+    // 只在 YAML 会误解该值时才加引号，其余保持裸写；双引号兜底并转义。
+    const yamlQuoted = (value: unknown): string => JSON.stringify(String(value ?? ""))
+    const yamlPlainSafe = (value: string): boolean => {
+        if (!value || value !== value.trim()) return false
+        // 行首指示符，以及“- ? :”后紧跟空白或已到结尾（如 "- 标题"、单独的 "-"）
+        if (/^[,\[\]{}#&*!|>'"%@`=]/.test(value)) return false
+        if (/^[-?:](?:[ \t]|$)/.test(value)) return false
+        // 空白后的 # 会被当注释；冒号后的空白是映射分隔符，结尾冒号也不保险
+        if (/[ \t]#/.test(value) || /:[ \t]/.test(value) || value.endsWith(':')) return false
+        // 控制字符与换行
+        if (/[\x00-\x1f\x7f-\x9f]/.test(value)) return false
+        // 流式集合指示符，保守加引号
+        if (/[,\[\]{}]/.test(value)) return false
+        // 布尔、null、特殊浮点等保留词
+        if (/^(?:~|null|true|false|yes|no|on|off|y|n)$/i.test(value)) return false
+        if (/^(?:[+-]?\.(?:inf|nan))$/i.test(value)) return false
+        // 数字样式：十进制/科学计数法/0x/0o/0b/下划线分隔/六十进制
+        if (/^[+-]?(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return false
+        if (/^[+-]?0(?:x[0-9a-f_]+|o[0-7_]+|b[01_]+)$/i.test(value)) return false
+        if (/^[+-]?\d[\d_]*(?::\d+)+(?:\.\d*)?$/.test(value)) return false
+        // 日期/时间样式
+        if (/^\d{4}-\d{1,2}-\d{1,2}/.test(value)) return false
+        return true
+    }
+    const yamlScalar = (value: unknown): string => {
+        const text = String(value ?? "")
+        return yamlPlainSafe(text) ? text : yamlQuoted(text)
+    }
+    // 日期默认裸写（格式固定为 YYYY-MM-DD HH:mm，YAML 不会把它当时间戳）；开启“fm元信息格式修改”后强制加引号；
+    // 异常空值/格式回退为引号
+    const yamlDate = (value: unknown): string => {
+        const text = String(value ?? "")
+        if (quoteFmDate) return yamlQuoted(text)
+        return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(text) ? text : yamlScalar(text)
+    }
     const yamlNumber = (value: unknown): string => {
         const number = typeof value === "number" ? value : Number(value)
         return Number.isFinite(number) ? String(number) : "0"
@@ -158,8 +195,8 @@ export default async (dom: HTMLElement, button?: string, event?: Event): Promise
         `author_id: ${yamlScalar(author.id)}`,
         `author_badge: ${yamlScalar(author.badge || "")}`,
         ...(Location ? [`location: ${yamlScalar(Location)}`] : []),
-        `created: ${yamlScalar(time.created)}`,
-        `modified: ${yamlScalar(time.modified)}`,
+        `created: ${yamlDate(time.created)}`,
+        `modified: ${yamlDate(time.modified)}`,
         `upvote_num: ${yamlNumber(upvote_num)}`,
         `comment_num: ${yamlNumber(comment_num)}`,
         '---',

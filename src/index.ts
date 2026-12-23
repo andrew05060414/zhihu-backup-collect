@@ -113,6 +113,18 @@ function registerBtn() {
             }
         )
         registeredMenuIds.push(menuFilename)
+        // @ts-ignore
+        let menuQuoteFmDate = GM_registerMenuCommand(
+            "fm元信息格式修改",
+            function () {
+                // @ts-ignore
+                let qd = GM_getValue("fm_quote_date"), c
+                !qd ? c = confirm("启用后，frontmatter 中的日期会用引号包裹，强制视为字符串。你是否继续？") : alert('已取消日期加引号')
+                // @ts-ignore
+                c ? GM_setValue("fm_quote_date", true) : GM_setValue("fm_quote_date", false)
+            }
+        )
+        registeredMenuIds.push(menuQuoteFmDate)
     } catch (e) {
         console.warn(e)
     }
@@ -226,7 +238,7 @@ const main = async () => {
                     if (!res) return;// 取消保存
                     result = {
                         textString: res.textString,
-                        title: res.title,
+                        title: res.title || "",
                     }
                     /*console.log(result.markdown.join("\n\n"))*/
                     await copyText(result.textString || "")
@@ -250,11 +262,12 @@ const main = async () => {
                     const res = await dealItem(RichText, 'zip', event)
                     if (!res)
                         return ButtonZip.innerHTML = "下载为 ZIP";// 取消保存
+                    if (!res.zip) throw new Error("ZIP 数据为空")
                     result = {
                         zip: res.zip,
-                        title: res.title,
+                        title: res.title || "",
                     }
-                    const blob = await result.zip.generateAsync({ type: "blob" })
+                    const blob = await res.zip.generateAsync({ type: "blob" })
                     saveAs(blob, result.title + ".zip")
                     ButtonZip.innerHTML = "下载成功✅<br>请看下载记录"
                     setTimeout(() => {
@@ -275,7 +288,7 @@ const main = async () => {
                     const res = await dealItem(RichText, 'png', event)
                     if (!res) return;// 取消保存
                     result = {
-                        title: res.title,
+                        title: res.title || "",
                     }
 
                     let clip = parent_dom
@@ -321,9 +334,9 @@ const main = async () => {
                     if (!res) return;// 取消保存
                     result = {
                         textString: res.textString,
-                        title: res.title,
+                        title: res.title || "",
                     }
-                    const blob = new Blob([result.textString], { type: 'text/plain' })
+                    const blob = new Blob([result.textString || ""], { type: 'text/plain' })
                     saveAs(blob, result.title + ".md")
                     ButtonText.innerHTML = "下载成功✅<br>请看下载记录，以文本方式打开"
                     setTimeout(() => {
@@ -349,7 +362,7 @@ const main = async () => {
                         if (!res) return;// 取消保存
                         result = {
                             textString: res.textString,
-                            title: res.title,
+                            title: res.title || "",
                         }
                         await saveFile(result, saveType as any)
                     }
@@ -358,7 +371,7 @@ const main = async () => {
                         if (!res) return;// 取消保存
                         result = {
                             zip: res.zip,
-                            title: res.title,
+                            title: res.title || "",
                         }
                         await saveFile(result, saveType as any)
                     }
@@ -384,7 +397,7 @@ const main = async () => {
                             })
                             result = {
                                 textString: dataUrl,
-                                title: res.title,
+                                title: res.title || "",
                             }
                             await saveFile(result, saveType as any)
                         } finally {
@@ -575,7 +588,7 @@ setTimeout(() => {
     }
     `))
     let head = document.querySelector("head")
-    head.appendChild(node)
+    if (head) head.appendChild(node)
 
     if (window.innerWidth < 1275) {
         let node2 = document.createElement("style")
@@ -593,7 +606,7 @@ setTimeout(() => {
             z-index: 2;
         }
         `))
-        head.appendChild(node2)
+        if (head) head.appendChild(node2)
     }
 }, 30)
 
